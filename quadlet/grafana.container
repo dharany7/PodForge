@@ -1,0 +1,29 @@
+[Unit]
+Description=PodForge Grafana dashboards
+Requires=prometheus.service
+After=prometheus.service
+
+[Container]
+Image=docker.io/grafana/grafana:11.3.0
+ContainerName=podforge-grafana
+Network=podforge.network
+PublishPort=3000:3000
+Secret=grafana_admin_password,type=mount,target=/run/secrets/grafana_admin_password,uid=472,gid=0,mode=0400
+Environment=GF_SECURITY_ADMIN_USER=admin
+Environment=GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana_admin_password
+Volume=%h/.config/podforge/monitoring/grafana-provisioning:/etc/grafana/provisioning:ro,Z
+Volume=grafana-data.volume:/var/lib/grafana:Z
+AutoUpdate=registry
+HealthCmd=wget -q --spider http://127.0.0.1:3000/api/health
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+HealthOnFailure=restart
+
+[Service]
+Restart=always
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

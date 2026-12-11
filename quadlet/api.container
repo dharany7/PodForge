@@ -1,0 +1,33 @@
+[Unit]
+Description=PodForge FastAPI service
+Requires=postgres.service redis.service
+After=postgres.service redis.service
+
+[Container]
+Image=quay.io/dharany7/podforge-api:latest
+ContainerName=podforge-api
+Network=podforge.network
+Secret=postgres_password,type=mount,target=/run/secrets/postgres_password,uid=1001,gid=0,mode=0400
+Secret=redis_password,type=mount,target=/run/secrets/redis_password,uid=1001,gid=0,mode=0400
+Environment=POSTGRES_HOST=podforge-postgres
+Environment=POSTGRES_PORT=5432
+Environment=POSTGRES_DB=podforge
+Environment=POSTGRES_USER=podforge
+Environment=POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
+Environment=REDIS_HOST=podforge-redis
+Environment=REDIS_PORT=6379
+Environment=REDIS_PASSWORD_FILE=/run/secrets/redis_password
+AutoUpdate=registry
+HealthCmd=python -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+HealthOnFailure=restart
+
+[Service]
+Restart=always
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

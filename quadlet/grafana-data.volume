@@ -1,0 +1,5 @@
+[Unit]
+Description=PodForge Grafana data volume
+
+[Volume]
+VolumeName=podforge-grafana-data

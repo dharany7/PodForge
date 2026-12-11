@@ -1,0 +1,26 @@
+[Unit]
+Description=PodForge Prometheus metrics server
+Requires=api.service
+After=api.service
+
+[Container]
+Image=quay.io/prometheus/prometheus:v2.55.1
+ContainerName=podforge-prometheus
+Network=podforge.network
+PublishPort=9090:9090
+Volume=%h/.config/podforge/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+Volume=prometheus-data.volume:/prometheus:Z
+AutoUpdate=registry
+HealthCmd=wget -q --spider http://127.0.0.1:9090/-/healthy
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+HealthOnFailure=restart
+
+[Service]
+Restart=always
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

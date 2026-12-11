@@ -1,0 +1,24 @@
+[Unit]
+Description=PodForge Nginx reverse proxy
+Requires=api.service
+After=api.service
+
+[Container]
+Image=quay.io/dharany7/podforge-nginx:latest
+ContainerName=podforge-nginx
+Network=podforge.network
+PublishPort=8080:8080
+AutoUpdate=registry
+HealthCmd=curl -fsS http://127.0.0.1:8080/nginx-health
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+HealthOnFailure=restart
+
+[Service]
+Restart=always
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,7 @@
+# Drop-in override to enable remote debugging via debugpy on localhost only.
+# Copy to: ~/.config/containers/systemd/api.container.d/debug.conf
+# Apply:   systemctl --user daemon-reload && systemctl --user restart api.service
+
+[Container]
+Environment=ENABLE_DEBUGPY=true
+PublishPort=127.0.0.1:5678:5678

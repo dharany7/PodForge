@@ -1,0 +1,193 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    container_name: podforge-postgres
+    environment:
+      POSTGRES_USER: podforge
+      POSTGRES_DB: podforge
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data:Z
+    networks:
+      podforge:
+        aliases:
+          - podforge-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U podforge -d podforge"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: podforge-redis
+    command:
+      - sh
+      - -c
+      - 'exec redis-server --appendonly yes --requirepass "$$(tr -d "\r\n" < /run/secrets/redis_password)"'
+    secrets:
+      - redis_password
+    volumes:
+      - redis-data:/data:Z
+    networks:
+      podforge:
+        aliases:
+          - podforge-redis
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'REDISCLI_AUTH="$$(tr -d "\r\n" < /run/secrets/redis_password)" redis-cli ping | grep -q PONG'
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Containerfile
+    image: localhost/podforge-api:${IMAGE_TAG:-latest}
+    container_name: podforge-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    secrets:
+      - postgres_password
+      - redis_password
+    environment:
+      POSTGRES_HOST: podforge-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: podforge
+      POSTGRES_USER: podforge
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      REDIS_HOST: podforge-redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      ENABLE_DEBUGPY: ${ENABLE_DEBUGPY:-false}
+      DEBUGPY_HOST: ${DEBUGPY_HOST:-0.0.0.0}
+      DEBUGPY_PORT: ${DEBUGPY_PORT:-5678}
+      DEBUGPY_WAIT_FOR_CLIENT: ${DEBUGPY_WAIT_FOR_CLIENT:-false}
+    ports:
+      - "127.0.0.1:${DEBUGPY_PORT:-5678}:5678"
+    networks:
+      podforge:
+        aliases:
+          - podforge-api
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Containerfile
+    image: localhost/podforge-nginx:${IMAGE_TAG:-latest}
+    container_name: podforge-nginx
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${NGINX_PORT:-8080}:8080"
+    networks:
+      podforge:
+        aliases:
+          - podforge-nginx
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/nginx-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  prometheus:
+    image: quay.io/prometheus/prometheus:v2.55.1
+    container_name: podforge-prometheus
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - prometheus-data:/prometheus:Z
+    networks:
+      podforge:
+        aliases:
+          - podforge-prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  grafana:
+    image: docker.io/grafana/grafana:11.3.0
+    container_name: podforge-grafana
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    secrets:
+      - grafana_admin_password
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+    volumes:
+      - ./monitoring/grafana-provisioning:/etc/grafana/provisioning:ro,Z
+      - grafana-data:/var/lib/grafana:Z
+    networks:
+      podforge:
+        aliases:
+          - podforge-grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+networks:
+  podforge:
+    name: podforge
+    driver: bridge
+
+volumes:
+  postgres-data:
+    name: podforge-postgres-data
+  redis-data:
+    name: podforge-redis-data
+  prometheus-data:
+    name: podforge-prometheus-data
+  grafana-data:
+    name: podforge-grafana-data
+
+secrets:
+  postgres_password:
+    file: ./.secrets/postgres_password
+    x-podman.relabel: "z"
+  redis_password:
+    file: ./.secrets/redis_password
+    x-podman.relabel: "z"
+  grafana_admin_password:
+    file: ./.secrets/grafana_admin_password
+    x-podman.relabel: "z"

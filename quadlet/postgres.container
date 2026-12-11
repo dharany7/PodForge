@@ -1,0 +1,26 @@
+[Unit]
+Description=PodForge PostgreSQL database
+
+[Container]
+Image=docker.io/library/postgres:16-alpine
+ContainerName=podforge-postgres
+Network=podforge.network
+Volume=postgres-data.volume:/var/lib/postgresql/data:Z
+Secret=postgres_password,type=mount,target=/run/secrets/postgres_password,uid=0,gid=0,mode=0400
+Environment=POSTGRES_USER=podforge
+Environment=POSTGRES_DB=podforge
+Environment=POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
+AutoUpdate=registry
+HealthCmd=pg_isready -h 127.0.0.1 -U podforge -d podforge
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+HealthOnFailure=restart
+
+[Service]
+Restart=always
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

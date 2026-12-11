@@ -1,0 +1,5 @@
+[Unit]
+Description=PodForge Redis data volume
+
+[Volume]
+VolumeName=podforge-redis-data

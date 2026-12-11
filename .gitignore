@@ -1,0 +1,25 @@
+# Generated runtime secrets and local env overrides (never commit)
+.secrets/
+.env
+
+# Local Quadlet debug overrides
+quadlet/debug/*.conf
+!quadlet/debug/*.conf.example
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# OS / editor / temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.log

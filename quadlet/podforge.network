@@ -1,0 +1,6 @@
+[Unit]
+Description=PodForge bridge network
+
+[Network]
+NetworkName=podforge
+Driver=bridge

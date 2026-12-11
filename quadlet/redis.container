@@ -1,0 +1,24 @@
+[Unit]
+Description=PodForge Redis cache and counter
+
+[Container]
+Image=docker.io/library/redis:7-alpine
+ContainerName=podforge-redis
+Network=podforge.network
+Volume=redis-data.volume:/data:Z
+Secret=redis_password,type=mount,target=/run/secrets/redis_password,uid=0,gid=0,mode=0400
+Exec=sh -c 'exec redis-server --appendonly yes --requirepass "$$(tr -d "\r\n" < /run/secrets/redis_password)"'
+AutoUpdate=registry
+HealthCmd=sh -c 'REDISCLI_AUTH="$$(tr -d "\r\n" < /run/secrets/redis_password)" redis-cli ping | grep -q PONG'
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+HealthOnFailure=restart
+
+[Service]
+Restart=always
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target
